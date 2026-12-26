@@ -34,11 +34,16 @@ import com.redhat.devtools.lsp4ij.installation.CommandLineUpdater;
 import com.redhat.devtools.lsp4ij.installation.ConsoleProvider;
 import com.redhat.devtools.lsp4ij.installation.ServerInstallationStatus;
 import com.redhat.devtools.lsp4ij.installation.ServerInstaller;
+import com.redhat.devtools.lsp4ij.internal.telemetry.PostHogLogs;
+import com.redhat.devtools.lsp4ij.internal.telemetry.PostHogManager;
+import io.opentelemetry.api.logs.Severity;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.concurrency.AsyncPromise;
 import org.jetbrains.concurrency.Promise;
 import org.jetbrains.concurrency.Promises;
+
+import java.util.Map;
 
 /**
  * Debug runner that integrates with Debug Adapter Protocol (DAP).
@@ -146,7 +151,7 @@ public class DAPDebugRunner extends AsyncProgramRunner<RunnerSettings> {
      */
     private @NotNull RunContentDescriptor doExecute(@NotNull ExecutionEnvironment env, DAPCommandLineState dapState)
             throws ExecutionException {
-        return XDebuggerManager.getInstance(env.getProject())
+        RunContentDescriptor descriptor = XDebuggerManager.getInstance(env.getProject())
                 .startSession(env, new XDebugProcessStarter() {
                     @Override
                     public @NotNull XDebugProcess start(@NotNull XDebugSession session) throws ExecutionException {
@@ -155,5 +160,10 @@ public class DAPDebugRunner extends AsyncProgramRunner<RunnerSettings> {
                         return new DAPDebugProcess(dapState, session, result, debugMode);
                     }
                 }).getRunContentDescriptor();
+        PostHogLogs.emit(Severity.INFO, "DAP debug session started",
+                Map.of("executor_id", env.getExecutor().getId()));
+        PostHogManager.capture("dap_session_started",
+                Map.of("debug_mode", DEBUG_EXECUTOR_ID.equals(env.getExecutor().getId())));
+        return descriptor;
     }
 }

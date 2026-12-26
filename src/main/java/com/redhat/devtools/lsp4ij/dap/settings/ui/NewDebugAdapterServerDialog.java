@@ -22,6 +22,7 @@ import com.redhat.devtools.lsp4ij.dap.DebugAdapterManager;
 import com.redhat.devtools.lsp4ij.dap.definitions.userdefined.UserDefinedDebugAdapterServerDefinition;
 import com.redhat.devtools.lsp4ij.dap.descriptors.templates.DAPTemplate;
 import com.redhat.devtools.lsp4ij.internal.StringUtils;
+import com.redhat.devtools.lsp4ij.internal.telemetry.PostHogManager;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -43,6 +44,7 @@ public class NewDebugAdapterServerDialog extends DialogWrapper {
 
     private DebugAdapterServerPanel debugAdapterServerPanel;
     private UserDefinedDebugAdapterServerDefinition createdServer;
+    private boolean loadedFromTemplate;
 
     public NewDebugAdapterServerDialog(@Nullable Project project) {
         super(project);
@@ -99,6 +101,7 @@ public class NewDebugAdapterServerDialog extends DialogWrapper {
     }
 
     private void loadFromTemplate(DAPTemplate template) {
+        loadedFromTemplate = true;
         // Update name
         var serverName = this.debugAdapterServerPanel.getServerNameField();
         serverName.setText(template.getName() != null ? template.getName() : "");
@@ -200,6 +203,9 @@ public class NewDebugAdapterServerDialog extends DialogWrapper {
         createdServer.setAttachPort(attachPort);
         createdServer.setInstallerConfiguration(installerConfiguration);
         DebugAdapterManager.getInstance().addDebugAdapterServer(createdServer);
+        PostHogManager.capture("dap_server_created", Map.of(
+                "from_template", loadedFromTemplate,
+                "has_installer", StringUtils.isNotBlank(installerConfiguration)));
     }
 
     private void addValidator(JTextComponent textComponent) {

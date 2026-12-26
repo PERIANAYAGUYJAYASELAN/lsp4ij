@@ -17,7 +17,10 @@ import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.project.DumbAware;
 import com.intellij.ui.treeStructure.Tree;
 import com.redhat.devtools.lsp4ij.LanguageServerWrapper;
+import com.redhat.devtools.lsp4ij.internal.telemetry.TelemetryManager;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.Map;
 
 /**
  * Action to stop the selected language server process and disable it from the language explorer.
@@ -31,6 +34,7 @@ public class StopServerAction extends TreeAction implements DumbAware {
         LanguageServerWrapper languageServer = getSelectedLanguageServer(tree);
         if (languageServer != null) {
             languageServer.stopAndDisable();
+            TelemetryManager.captureServerEvent("language_server_disabled", languageServer.getServerDefinition(), Map.of());
         }
     }
 
