@@ -28,6 +28,15 @@ val lsp4jVersion = prop("lsp4jVersion")
 val lsp4jDebugVersion = prop("lsp4jDebugVersion")
 val flexmarkVersion = prop("flexmarkVersion")
 
+// PostHog settings baked into the plugin at build time (IDE users have no environment to read them from).
+// The environment variables override the defaults of gradle.properties.
+val posthogConfig = mapOf(
+    "posthogProjectToken" to (environment("POSTHOG_PROJECT_TOKEN").orNull?.takeIf { it.isNotBlank() }
+        ?: properties("posthogProjectToken").getOrElse("")),
+    "posthogHost" to (environment("POSTHOG_HOST").orNull?.takeIf { it.isNotBlank() }
+        ?: properties("posthogHost").getOrElse(""))
+)
+
 val platformVersion = prop("platformVersion")
 val ideaVersionInt = when {
     // e.g. '20XY.Z'
@@ -94,6 +103,23 @@ dependencies {
     implementation("com.vladsch.flexmark:flexmark-ext-tables:$flexmarkVersion")
     implementation("com.vladsch.flexmark:flexmark-ext-autolink:$flexmarkVersion")
     implementation("com.vladsch.flexmark:flexmark-ext-gfm-strikethrough:$flexmarkVersion")
+
+    // PostHog server SDK. Gson and the Kotlin standard library are provided by the IntelliJ Platform.
+    implementation("com.posthog:posthog-server:2.+") {
+        exclude(group = "com.google.code.gson", module = "gson")
+        exclude(group = "org.jetbrains.kotlin")
+    }
+
+    // OpenTelemetry, for PostHog Logs
+    implementation("io.opentelemetry:opentelemetry-api:1.+") {
+        exclude(group = "org.jetbrains.kotlin")
+    }
+    implementation("io.opentelemetry:opentelemetry-sdk:1.+") {
+        exclude(group = "org.jetbrains.kotlin")
+    }
+    implementation("io.opentelemetry:opentelemetry-exporter-otlp:1.+") {
+        exclude(group = "org.jetbrains.kotlin")
+    }
 
     testImplementation(libs.junit)
     testImplementation(libs.junit.jupiter.api)
@@ -214,6 +240,15 @@ kover {
 tasks {
     wrapper {
         gradleVersion = properties("gradleVersion").get()
+    }
+
+    processResources {
+        // A local copy, the configuration cache cannot serialize a reference to the build script
+        val config = posthogConfig
+        inputs.properties(config)
+        filesMatching("posthog.properties") {
+            expand(config)
+        }
     }
 
     // TODO: Once LSP4IJ no longer supports 2023.*, the hotswap JVM args can be added unconditionally

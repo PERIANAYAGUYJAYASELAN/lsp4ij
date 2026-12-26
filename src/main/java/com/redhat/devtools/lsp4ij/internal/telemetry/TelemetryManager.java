@@ -25,6 +25,7 @@ import com.redhat.devtools.lsp4ij.server.definition.launching.UserDefinedLanguag
 import com.redhat.devtools.lsp4ij.telemetry.TelemetryEventName;
 import com.redhat.devtools.lsp4ij.telemetry.TelemetryService;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.List;
@@ -92,29 +93,51 @@ public class TelemetryManager implements Disposable {
             }
 
             private void send(TelemetryEventName event, LanguageServerDefinition lsDef) {
-                Map<String, String> eventProperties;
-                if (lsDef instanceof UserDefinedLanguageServerDefinition) {
-                    eventProperties = new HashMap<>(2);
-                    eventProperties.put("user_defined", "true");
-                    eventProperties.put("ls_label", getTemplateNames().contains(lsDef.getDisplayName()) ? lsDef.getDisplayName() : "User Custom LS");
-                } else if (lsDef instanceof ExtensionLanguageServerDefinition) {
-                    //Currently can not happen
-                    eventProperties = new HashMap<>(2);
-                    eventProperties.put("user_defined", "false");
-                    eventProperties.put("ls_label", lsDef.getDisplayName());
-                } else {
+                Map<String, String> eventProperties = getServerProperties(lsDef);
+                if (eventProperties == null) {
                     return;
                 }
                 getTelemetryService().send(event, eventProperties);
+                PostHogManager.capture(event.getEventName(), eventProperties);
             }
         };
+    }
+
+    /**
+     * Returns the anonymized telemetry properties of a language server, or null if it must not be reported.
+     */
+    public static @Nullable Map<String, String> getServerProperties(@NotNull LanguageServerDefinition lsDef) {
+        Map<String, String> properties = new HashMap<>(2);
+        if (lsDef instanceof UserDefinedLanguageServerDefinition) {
+            properties.put("user_defined", "true");
+            properties.put("ls_label", getTemplateNames().contains(lsDef.getDisplayName()) ? lsDef.getDisplayName() : "User Custom LS");
+        } else if (lsDef instanceof ExtensionLanguageServerDefinition) {
+            properties.put("user_defined", "false");
+            properties.put("ls_label", lsDef.getDisplayName());
+        } else {
+            return null;
+        }
+        return properties;
+    }
+
+    /**
+     * Captures a PostHog event about a language server.
+     */
+    public static void captureServerEvent(@NotNull String event,
+                                          @NotNull LanguageServerDefinition lsDef,
+                                          @NotNull Map<String, String> extraProperties) {
+        Map<String, String> properties = getServerProperties(lsDef);
+        if (properties != null) {
+            properties.putAll(extraProperties);
+            PostHogManager.capture(event, properties);
+        }
     }
 
     public TelemetryService getTelemetryService() {
         return telemetryService;
     }
 
-    private List<String> getTemplateNames() {
+    private static List<String> getTemplateNames() {
         return LanguageServerTemplateManager.getInstance().getTemplates().stream().map(LanguageServerTemplate::getName).toList();
     }
 

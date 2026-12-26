@@ -17,7 +17,12 @@ import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.project.DumbAware;
 import com.intellij.ui.treeStructure.Tree;
 import com.redhat.devtools.lsp4ij.LanguageServerWrapper;
+import com.redhat.devtools.lsp4ij.internal.telemetry.PostHogLogs;
+import com.redhat.devtools.lsp4ij.internal.telemetry.TelemetryManager;
+import io.opentelemetry.api.logs.Severity;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.Map;
 
 /**
  * Action to restart the selected language server process from the language explorer.
@@ -31,6 +36,8 @@ public class RestartServerAction extends TreeAction implements DumbAware {
         LanguageServerWrapper languageServer = getSelectedLanguageServer(tree);
         if (languageServer != null) {
             languageServer.restart();
+            PostHogLogs.emit(Severity.INFO, "Language server restart requested", Map.of());
+            TelemetryManager.captureServerEvent("language_server_restarted", languageServer.getServerDefinition(), Map.of());
         }
     }
 }

@@ -22,6 +22,7 @@ import com.intellij.openapi.fileChooser.*;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.VirtualFileWrapper;
 import com.redhat.devtools.lsp4ij.LanguageServerBundle;
+import com.redhat.devtools.lsp4ij.internal.telemetry.PostHogManager;
 import com.redhat.devtools.lsp4ij.launching.templates.LanguageServerTemplateManager;
 import com.redhat.devtools.lsp4ij.server.definition.LanguageServerDefinition;
 import org.jetbrains.annotations.NotNull;
@@ -29,6 +30,7 @@ import org.jetbrains.annotations.NotNull;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
 
 import static com.redhat.devtools.lsp4ij.LSPNotificationConstants.LSP4IJ_GENERAL_NOTIFICATIONS_ID;
 
@@ -64,6 +66,9 @@ public class ExportServerAction extends AnAction {
             VirtualFile exportZip = fileWrapper.getVirtualFile(true);
             if (exportZip != null) {
                 int exportedLsCount = LanguageServerTemplateManager.getInstance().exportLsTemplates(exportZip, languageServerDefinitions);
+                if (exportedLsCount > 0) {
+                    PostHogManager.capture("language_servers_exported", Map.of("exported_count", exportedLsCount));
+                }
                 Notification notification = getNotification(exportedLsCount);
                 Notifications.Bus.notify(notification);
             }

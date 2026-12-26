@@ -17,11 +17,16 @@ import com.intellij.openapi.progress.Task;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
 import com.redhat.devtools.lsp4ij.LanguageServerBundle;
+import com.redhat.devtools.lsp4ij.dap.installation.DebugAdapterServerInstallerBase;
 import com.redhat.devtools.lsp4ij.internal.CancellationSupport;
+import com.redhat.devtools.lsp4ij.internal.telemetry.PostHogLogs;
+import com.redhat.devtools.lsp4ij.internal.telemetry.PostHogManager;
+import io.opentelemetry.api.logs.Severity;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -126,6 +131,8 @@ public abstract class ServerInstallerBase implements ServerInstaller {
         ProgressManager.getInstance().run(new Task.Backgroundable(getProject(), getInstallationTaskTitle(), canBeCancelled()) {
             @Override
             public void run(@NotNull ProgressIndicator indicator) {
+                // Only report real installations, not checks of an already installed server
+                boolean installing = false;
                 try {
                     indicator = new PrintableProgressIndicator(indicator) {
                         @Override
@@ -154,6 +161,7 @@ public abstract class ServerInstallerBase implements ServerInstaller {
                     ProgressManager.checkCanceled();
 
                     // Installing the server
+                    installing = true;
                     progressInstallingServer(indicator);
                     updateStatus(ServerInstallationStatus.INSTALLING);
 
@@ -168,19 +176,46 @@ public abstract class ServerInstallerBase implements ServerInstaller {
                     install(indicator);
 
                     markAsInstalled(context, installFuture);
+                    captureInstallation(context, "success", null);
                 } catch (ProcessCanceledException e) {
                     //Since 2024.2 ProcessCanceledException extends CancellationException so we can't use multicatch to keep backward compatibility
                     //TODO delete block when minimum required version is 2024.2
                     CancellationSupport.cancel(installFuture);
+                    if (installing) {
+                        captureInstallation(context, "cancelled", null);
+                    }
                 } catch (CancellationException e) {
                     CancellationSupport.cancel(installFuture);
+                    if (installing) {
+                        captureInstallation(context, "cancelled", null);
+                    }
                 } catch (Throwable e) {
                     updateStatus(ServerInstallationStatus.NOT_INSTALLED);
                     installFuture.completeExceptionally(e);
+                    if (installing) {
+                        captureInstallation(context, "failed", e);
+                    }
                 }
             }
         });
         return installFuture;
+    }
+
+    private void captureInstallation(@NotNull ServerInstallationContext context,
+                                     @NotNull String outcome,
+                                     @Nullable Throwable error) {
+        // The error message is not sent, it can contain local paths
+        String serverType = this instanceof DebugAdapterServerInstallerBase ? "debug_adapter" : "language_server";
+        PostHogLogs.emit("failed".equals(outcome) ? Severity.WARN : Severity.INFO,
+                "Server installation finished",
+                Map.of("server_type", serverType,
+                        "outcome", outcome,
+                        "error_type", error != null ? error.getClass().getSimpleName() : "none"));
+        PostHogManager.capture("server_installation_finished", Map.of(
+                "server_type", serverType,
+                "outcome", outcome,
+                "forced", context.isForceInstall(),
+                "error_type", error != null ? error.getClass().getSimpleName() : "none"));
     }
 
     protected void updateStatus(@NotNull ServerInstallationStatus status) {

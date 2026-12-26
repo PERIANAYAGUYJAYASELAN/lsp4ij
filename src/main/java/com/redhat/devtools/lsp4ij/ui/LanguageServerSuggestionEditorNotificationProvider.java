@@ -23,6 +23,7 @@ import com.redhat.devtools.lsp4ij.LSPIJEditorUtils;
 import com.redhat.devtools.lsp4ij.LSPIJUtils;
 import com.redhat.devtools.lsp4ij.LanguageServerBundle;
 import com.redhat.devtools.lsp4ij.LanguageServersRegistry;
+import com.redhat.devtools.lsp4ij.internal.telemetry.PostHogManager;
 import com.redhat.devtools.lsp4ij.launching.templates.LanguageServerTemplate;
 import com.redhat.devtools.lsp4ij.launching.templates.LanguageServerTemplateManager;
 import com.redhat.devtools.lsp4ij.launching.ui.NewLanguageServerDialog;
@@ -35,6 +36,7 @@ import javax.swing.*;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 
@@ -138,6 +140,8 @@ public class LanguageServerSuggestionEditorNotificationProvider implements Edito
                 NewLanguageServerDialog dialog = new NewLanguageServerDialog(project);
                 dialog.loadFromTemplate(template);
                 dialog.show();
+                PostHogManager.capture("language_server_suggestion_clicked",
+                        Map.of("template_name", String.valueOf(template.getName()), "server_created", dialog.isOK()));
                 // Refresh notifications to hide it
                 EditorNotifications.getInstance(project)
                         .updateAllNotifications();
@@ -148,6 +152,8 @@ public class LanguageServerSuggestionEditorNotificationProvider implements Edito
         panel.createActionLabel(LanguageServerBundle.message("language.server.suggest.install.dismiss"), () -> {
             // Store preference to disable future notifications
             PropertiesComponent.getInstance().setValue(DISABLE_KEY, true);
+            PostHogManager.capture("language_server_suggestion_dismissed",
+                    Map.of("suggested_count", matchedTemplates.size()));
             // Refresh notifications to hide the panel
             EditorNotifications.getInstance(project)
                     .updateAllNotifications();

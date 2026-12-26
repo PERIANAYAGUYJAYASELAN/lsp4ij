@@ -357,6 +357,10 @@
 
     <!-- Language Server support -->
     <extensions defaultExtensionNs="com.intellij">
+        <!-- Report uncaught errors of the plugin from the IDE error dialog -->
+        <errorHandler
+                implementation="com.redhat.devtools.lsp4ij.internal.telemetry.PostHogErrorReportSubmitter"/>
+
         <backgroundPostStartupActivity
                 implementation="com.redhat.devtools.lsp4ij.internal.LSPPostStartupActivity"/>
 
@@ -369,6 +373,10 @@
                 serviceImplementation="com.redhat.devtools.lsp4ij.client.indexing.ProjectIndexingDumbAndScanningStrategy"/>
         <applicationService
                 serviceImplementation="com.redhat.devtools.lsp4ij.internal.telemetry.TelemetryManager"/>
+        <applicationService
+                serviceImplementation="com.redhat.devtools.lsp4ij.internal.telemetry.PostHogManager"/>
+        <applicationService
+                serviceImplementation="com.redhat.devtools.lsp4ij.internal.telemetry.PostHogLogs"/>
         <applicationService
                 serviceImplementation="com.redhat.devtools.lsp4ij.LanguageServersRegistry"/>
         <applicationService

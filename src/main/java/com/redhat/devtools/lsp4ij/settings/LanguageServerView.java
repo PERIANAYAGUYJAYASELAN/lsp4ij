@@ -27,6 +27,7 @@ import com.intellij.util.ui.UI;
 import com.redhat.devtools.lsp4ij.LanguageServerManager;
 import com.redhat.devtools.lsp4ij.LanguageServersRegistry;
 import com.redhat.devtools.lsp4ij.internal.StringUtils;
+import com.redhat.devtools.lsp4ij.internal.telemetry.TelemetryManager;
 import com.redhat.devtools.lsp4ij.launching.UserDefinedLanguageServerSettings;
 import com.redhat.devtools.lsp4ij.launching.templates.LanguageServerTemplateManager;
 import com.redhat.devtools.lsp4ij.launching.ui.UICommandLineUpdater;
@@ -375,6 +376,8 @@ public class LanguageServerView implements Disposable {
                         .handleChanged(globalSettingsChangedEvent);
             }
         }
+
+        TelemetryManager.captureServerEvent("language_server_settings_applied", languageServerDefinition, Map.of());
     }
 
     private String getDisplayName() {

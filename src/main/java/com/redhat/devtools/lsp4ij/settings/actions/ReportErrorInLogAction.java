@@ -16,10 +16,13 @@ import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.project.Project;
 import com.redhat.devtools.lsp4ij.LanguageServerBundle;
+import com.redhat.devtools.lsp4ij.internal.telemetry.TelemetryManager;
 import com.redhat.devtools.lsp4ij.server.definition.LanguageServerDefinition;
 import com.redhat.devtools.lsp4ij.settings.ErrorReportingKind;
 import com.redhat.devtools.lsp4ij.settings.ProjectLanguageServerSettings;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.Map;
 
 /**
  * Disable error reporting action.
@@ -45,6 +48,8 @@ public class ReportErrorInLogAction extends AnAction {
         manager.updateSettings(languageServerDefinition.getId(),
                 new ProjectLanguageServerSettings.LanguageServerDefinitionSettings()
                         .setErrorReportingKind(ErrorReportingKind.in_log));
+        TelemetryManager.captureServerEvent("language_server_error_reporting_changed", languageServerDefinition,
+                Map.of("error_reporting", ErrorReportingKind.in_log.name()));
         notification.expire();
     }
 
